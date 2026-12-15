@@ -126,6 +126,18 @@ tr.row{cursor:pointer}tr.row:hover td{background:#eef5fc}
 .fx .k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink2)}
 .fx .t{font-weight:650;margin:2px 0 6px;overflow-wrap:anywhere}
 @media (max-width:700px){.hero{flex-direction:column;align-items:flex-start}}
+[data-drill]{cursor:pointer}
+.kpi[data-drill]:hover{box-shadow:0 2px 4px rgba(14,42,71,.1),0 10px 24px rgba(14,42,71,.14);transform:translateY(-1px)}
+.kpi{transition:transform .12s,box-shadow .12s}
+[data-drill]:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+.tag[data-drill]:hover,.stats div[data-drill]:hover,.hero-t li[data-drill]:hover,.seg-l span[data-drill]:hover{text-decoration:underline}
+#ov{position:fixed;inset:0;background:rgba(6,47,99,.35);z-index:20}
+#dr{position:fixed;top:0;right:0;bottom:0;width:min(760px,96vw);background:#fff;z-index:21;box-shadow:-8px 0 30px rgba(0,0,0,.2);display:flex;flex-direction:column}
+#dr header{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:flex-start;border-top:4px solid var(--navy2)}
+#dr h2{margin:0;font-size:16px;color:var(--navy)}
+#dr .body{padding:6px 18px 18px;overflow:auto;flex:1}
+#dr .scroll{max-height:none;overflow:visible}
+#ov[hidden],#dr[hidden]{display:none}
 #tip{position:fixed;pointer-events:none;background:#191919;color:#fff;font-size:12px;padding:6px 9px;border-radius:6px;opacity:0;transition:opacity .12s;z-index:9;max-width:260px}
 #state{padding:60px 24px;text-align:center;color:var(--ink2);max-width:720px;margin:0 auto;line-height:1.6}
 .diag{margin-top:14px;font-size:12px;color:var(--ink2);text-align:center}
@@ -159,6 +171,8 @@ tr.row{cursor:pointer}tr.row:hover td{background:#eef5fc}
     <div class="diag" id="diag"></div>
   </div>
 </main>
+<div id="ov" hidden></div>
+<aside id="dr" hidden role="dialog" aria-modal="true" aria-labelledby="drT"><header><div><h2 id="drT"></h2><div class="hint" id="drS" style="margin:2px 0 0"></div></div><button class="ghost" id="drX" type="button">Close</button></header><div class="body" id="drB"></div></aside>
 <div id="tip" role="tooltip"></div>
 <script>
 "use strict";
@@ -270,11 +284,30 @@ function buildFilters(focusId){
   if(focusId&&$(focusId))$(focusId).focus();
 }
 
+/* ---------- drill-down: chart click -> records behind it ---------- */
+let DR=[];
+function dk(title,mod,items){if(!items||!items.length)return "";DR.push({title,mod,items});return ` data-drill="${DR.length-1}" tabindex="0" role="button"`;}
+const DCOLS={
+ Leads:[{h:"Project",f:r=>two(r.Project_Name||r.Full_Name,r.Company)},{h:"Company / unit",f:r=>two(r.Group_Company,r.Business_Unit)},{h:"Status",f:r=>esc(r.Lead_Status)},{h:"Owner",f:r=>esc(uname(oid(r)))},{h:"Follow-up",f:r=>dueTag(r.Next_Follow_up_Date)},{h:"Value",num:1,f:r=>sar(r.Project_Value)}],
+ Deals:[{h:"RFQ",f:r=>two(r.Deal_Name,acct(r))},{h:"Company / unit",f:r=>two(r.Group_Company,r.Business_Unit)},{h:"Stage",f:r=>two(r.Stage,r.Reason_For_Loss__s?"Reason: "+r.Reason_For_Loss__s:"")},{h:"Owner",f:r=>esc(uname(oid(r)))},{h:"RFQ due",f:r=>fmtD(r.RFQ_Due_Date)},{h:"Value",num:1,f:r=>sar(r.Amount)}],
+ Tasks:[{h:"Task",f:r=>two(r.Subject,r.What_Id&&r.What_Id.name)},{h:"Priority",f:r=>esc(r.Priority||"")},{h:"Owner",f:r=>esc(uname(oid(r)))},{h:"Due",f:r=>dueTag(r.Due_Date)}],
+ Sales_Orders:[{h:"Order",f:r=>two(r.Subject,acct(r))},{h:"Company / unit",f:r=>two(r.Group_Company,r.Business_Unit)},{h:"EBS",f:r=>two(r.EBS_Sync_Status||"–",r.EBS_Order_No)},{h:"Owner",f:r=>esc(uname(oid(r)))},{h:"Value",num:1,f:r=>sar(r.Grand_Total)}]
+};
+const MODNAME={Leads:"project leads",Deals:"RFQs",Tasks:"tasks",Sales_Orders:"orders"};
+let lastFocus=null;
+function openDrill(i){
+  const d=DR[i];if(!d)return;lastFocus=document.activeElement;
+  $("drT").textContent=d.title;$("drS").textContent=d.items.length+" "+(d.items.length===1?MODNAME[d.mod].replace(/s$/,""):MODNAME[d.mod])+" · select a row to open the record in Zoho CRM";
+  $("drB").innerHTML=list(DCOLS[d.mod],d.items,d.mod);
+  $("ov").hidden=false;$("dr").hidden=false;$("drX").focus();
+}
+function closeDrill(){if($("dr").hidden)return;$("ov").hidden=true;$("dr").hidden=true;if(lastFocus&&lastFocus.focus)try{lastFocus.focus()}catch(e){}}
+
 /* ---------- building blocks ---------- */
-function kpi(label,value,note,status){
+function kpi(label,value,note,status,drill){
   const c={crit:"var(--crit)",warn:"var(--warn)",good:"var(--good)"}[status];
   const flag=status?`<span class="flag"><span class="dot" style="background:${c}"></span>${status==="crit"?"Needs action":status==="warn"?"Watch":"On track"}</span> · `:"";
-  return `<div class="kpi"><div class="l">${esc(label)}</div><div class="v">${esc(value)}</div><div class="n">${flag}${esc(note||"")}</div></div>`;
+  return `<div class="kpi"${drill||""}><div class="l">${esc(label)}</div><div class="v">${esc(value)}</div><div class="n">${flag}${esc(note||"")}</div></div>`;
 }
 let cardSeq=0;
 function card(title,hint,chartHtml,tableHtml,cls){
@@ -282,11 +315,11 @@ function card(title,hint,chartHtml,tableHtml,cls){
   const toggle=tableHtml?`<button class="ghost" type="button" data-toggle="${id}" aria-pressed="false">Table</button>`:"";
   return `<section class="card ${cls||""}"><div class="head"><div><h2>${esc(title)}</h2><div class="hint">${esc(hint||"")}</div></div>${toggle}</div><div id="${id}v">${chartHtml}</div>${tableHtml?`<div id="${id}t" hidden>${tableHtml}</div>`:""}</section>`;
 }
-function bars(rows,series,fmt){
+function bars(rows,series,fmt,mod){
   if(!rows.length)return `<div class="empty">No records for this selection.</div>`;
   const max=Math.max(1,...rows.flatMap(r=>series.map(s=>+r[s.key]||0)));
   const lg=series.length>1?`<div class="legend">${series.map(s=>`<span><i class="sw" style="background:${s.color}"></i>${esc(s.name)}</span>`).join("")}</div>`:"";
-  const body=rows.map(r=>`<div class="bar-row"><div class="bar-label" title="${esc(r.label)}">${esc(r.label)}</div><div class="bar-tracks">${series.map(s=>`<div class="bar-line" data-tip="${esc(r.label+" · "+s.name+": "+fmt(r[s.key]||0))}"><div class="bar" style="width:${Math.max(0,(r[s.key]||0)/max*100*0.78)}%;background:${s.color}"></div><span class="bar-val">${fmt(r[s.key]||0)}</span></div>`).join("")}</div></div>`).join("");
+  const body=rows.map(r=>`<div class="bar-row"><div class="bar-label" title="${esc(r.label)}">${esc(r.label)}</div><div class="bar-tracks">${series.map(s=>`<div class="bar-line"${mod&&r._d?dk(r.label.replace(/ \(\d+\)$/,"")+" · "+s.name,mod,r._d[s.key]):""} data-tip="${esc(r.label+" · "+s.name+": "+fmt(r[s.key]||0))}"><div class="bar" style="width:${Math.max(0,(r[s.key]||0)/max*100*0.78)}%;background:${s.color}"></div><span class="bar-val">${fmt(r[s.key]||0)}</span></div>`).join("")}</div></div>`).join("");
   const table=`<table><thead><tr><th>Item</th>${series.map(s=>`<th class="num">${esc(s.name)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.label)}</td>${series.map(s=>`<td class="num">${fmt(r[s.key]||0)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   return {chart:lg+`<div class="bars">${body}</div>`,table};
 }
@@ -321,32 +354,33 @@ function metrics(X){
 /* ---------- shared cards ---------- */
 function funnelCard(X,M,cls){
   const steps=[["Project leads",M.totalLeads],["RFQs",X.deals.length],["Quotations submitted",M.quoted.length],["Orders won",M.won.length]];
+  const fd=[dk("Project leads not yet converted","Leads",X.leads),dk("All RFQs","Deals",X.deals),dk("RFQs with a quotation submitted","Deals",M.quoted),dk("Orders won","Deals",M.won)];
   const max=Math.max(1,...steps.map(s=>s[1]));
   const conv=[["Lead to RFQ",pct(X.conv.length,M.totalLeads),`${X.conv.length} of ${M.totalLeads} leads converted`],["RFQ to quotation",pct(M.quoted.length,X.deals.length),`${M.quoted.length} of ${X.deals.length} RFQs quoted`],["Quotation to order",pct(M.won.length,M.quoted.length),`${M.won.length} of ${M.quoted.length} quotations won`]];
   let h=`<div class="funnel">`;
-  steps.forEach((s,i)=>{h+=`<div class="f-step" data-tip="${esc(s[0]+": "+s[1])}"><div class="bar-label">${esc(s[0])}</div><div><div class="f-bar" style="width:${s[1]/max*100}%"></div></div><div class="f-n">${s[1]}</div></div>`;if(i<3)h+=`<div class="f-conv">↓ ${esc(conv[i][0])}: <b>${conv[i][1]}</b> <span class="muted">(${esc(conv[i][2])})</span></div>`;});
+  steps.forEach((s,i)=>{h+=`<div class="f-step"${fd[i]} data-tip="${esc(s[0]+": "+s[1])}"><div class="bar-label">${esc(s[0])}</div><div><div class="f-bar" style="width:${s[1]/max*100}%"></div></div><div class="f-n">${s[1]}</div></div>`;if(i<3)h+=`<div class="f-conv">↓ ${esc(conv[i][0])}: <b>${conv[i][1]}</b> <span class="muted">(${esc(conv[i][2])})</span></div>`;});
   h+=`</div>`;
   const t=`<table><thead><tr><th>Step</th><th class="num">Count</th><th class="num">Conversion to next</th></tr></thead><tbody>${steps.map((s,i)=>`<tr><td>${esc(s[0])}</td><td class="num">${s[1]}</td><td class="num">${i<3?conv[i][1]:"–"}</td></tr>`).join("")}</tbody></table>`;
   return card("Sales funnel","From project lead to order, with the conversion at each step",h,t,cls);
 }
 function valueBy(X,M,key,title,hint,cls){
-  const rows=groupBy(X.deals,key,it=>({open:sum(it.filter(d=>STAGES.includes(d.Stage)),d=>d.Amount),won:sum(it.filter(d=>d.Stage===WON),d=>d.Amount)})).sort((a,b)=>(b.open+b.won)-(a.open+a.won));
-  const b=bars(rows,[{key:"open",name:"Open RFQ value",color:"var(--s1)"},{key:"won",name:"Orders won",color:"var(--s2)"}],sar);
+  const rows=groupBy(X.deals,key,it=>{const o=it.filter(d=>STAGES.includes(d.Stage)),w=it.filter(d=>d.Stage===WON);return {open:sum(o,d=>d.Amount),won:sum(w,d=>d.Amount),_d:{open:o,won:w}}}).sort((a,b)=>(b.open+b.won)-(a.open+a.won));
+  const b=bars(rows,[{key:"open",name:"Open RFQ value",color:"var(--s1)"},{key:"won",name:"Orders won",color:"var(--s2)"}],sar,"Deals");
   return typeof b==="string"?card(title,hint,b,null,cls):card(title,hint,b.chart,b.table,cls);
 }
 function stageCard(M,cls){
-  const rows=STAGES.map(s=>{const it=M.open.filter(d=>d.Stage===s);return {label:s+" ("+it.length+")",v:sum(it,d=>d.Amount)}});
-  const b=bars(rows,[{key:"v",name:"Open value",color:"var(--s1)"}],sar);
+  const rows=STAGES.map(s=>{const it=M.open.filter(d=>d.Stage===s);return {label:s+" ("+it.length+")",v:sum(it,d=>d.Amount),_d:{v:it}}});
+  const b=bars(rows,[{key:"v",name:"Open value",color:"var(--s1)"}],sar,"Deals");
   return card("Open RFQs by stage","Value and number of RFQs waiting at each stage",b.chart,b.table,cls);
 }
 function lostCard(M,cls){
-  const rows=groupBy(M.lost,"Reason_For_Loss__s",it=>({n:it.length,v:sum(it,d=>d.Amount)})).sort((a,b)=>b.n-a.n);
-  const b=bars(rows,[{key:"n",name:"Lost RFQs",color:"var(--s1)"}],n=>String(n));
+  const rows=groupBy(M.lost,"Reason_For_Loss__s",it=>({n:it.length,v:sum(it,d=>d.Amount),_d:{n:it}})).sort((a,b)=>b.n-a.n);
+  const b=bars(rows,[{key:"n",name:"Lost RFQs",color:"var(--s1)"}],n=>String(n),"Deals");
   return typeof b==="string"?card("Lost RFQs by reason","Why opportunities did not convert",b,null,cls):card("Lost RFQs by reason",`${M.lost.length} lost, worth ${sar(sum(M.lost,d=>d.Amount))}`,b.chart,b.table,cls);
 }
 function sourceCard(X,cls){
-  const rows=groupBy(X.leads,"Source_Platform",it=>({n:it.length})).sort((a,b)=>b.n-a.n);
-  const b=bars(rows,[{key:"n",name:"Project leads",color:"var(--s1)"}],n=>String(n));
+  const rows=groupBy(X.leads,"Source_Platform",it=>({n:it.length,_d:{n:it}})).sort((a,b)=>b.n-a.n);
+  const b=bars(rows,[{key:"n",name:"Project leads",color:"var(--s1)"}],n=>String(n),"Leads");
   return typeof b==="string"?card("Project leads by source platform","Where leads come from",b,null,cls):card("Project leads by source platform","Unconverted project leads from each platform",b.chart,b.table,cls);
 }
 function teamCard(X,cls){
@@ -385,41 +419,41 @@ function ring(p,sub){
 function heroCard(X,M,title,who,cls){
   const T=track(X,M),st=T.p>=85?"good":T.p>=60?"warn":"crit";
   const head=st==="good"?who+" on top of the follow-ups":st==="warn"?"Some follow-ups are slipping":"Follow-ups need attention now";
-  const li=(c,txt)=>`<li><span class="dot" style="background:${c}"></span>${txt}</li>`;
-  const h=`<div class="hero">${ring(T.p,"on time")}<div class="hero-t"><div class="big">${esc(head)}</div><ul>${li("var(--crit)",`<b>${T.late}</b>&nbsp;overdue of ${T.total} dated actions`)}${li("var(--warn)",`<b>${T.today}</b>&nbsp;due today`)}${li("var(--s1)",`<b>${M.untouched.length}</b>&nbsp;leads not yet contacted`)}${li("var(--s1)",`<b>${M.stalled.length}</b>&nbsp;quotations waiting 7+ days`)}</ul></div></div>`;
+  const li=(c,txt,d)=>`<li${d||""}><span class="dot" style="background:${c}"></span>${txt}</li>`;
+  const h=`<div class="hero">${ring(T.p,"on time")}<div class="hero-t"><div class="big">${esc(head)}</div><ul>${li("var(--crit)",`<b>${T.late}</b>&nbsp;overdue of ${T.total} dated actions`)}${li("var(--warn)",`<b>${T.today}</b>&nbsp;due today`)}${li("var(--s1)",`<b>${M.untouched.length}</b>&nbsp;leads not yet contacted`,dk("Leads not yet contacted","Leads",M.untouched))}${li("var(--s1)",`<b>${M.stalled.length}</b>&nbsp;quotations waiting 7+ days`,dk("Quotations waiting 7+ days","Deals",M.stalled))}</ul></div></div>`;
   return card(title,"Share of dated tasks, lead follow-ups and RFQ deadlines that are not overdue",h,null,cls);
 }
 function agendaCard(X,M,title,cls){
-  const src=[["Tasks",X.tasks.map(t=>diff(t.Due_Date))],["Lead follow-ups",M.liveLeads.map(l=>diff(l.Next_Follow_up_Date))],["RFQ deadlines",M.open.filter(d=>["RFQ Received","Technical Review"].includes(d.Stage)).map(d=>diff(d.RFQ_Due_Date))]];
+  const src=[["Tasks",X.tasks,t=>diff(t.Due_Date),"Tasks"],["Lead follow-ups",M.liveLeads,l=>diff(l.Next_Follow_up_Date),"Leads"],["RFQ deadlines",M.open.filter(d=>["RFQ Received","Technical Review"].includes(d.Stage)),d=>diff(d.RFQ_Due_Date),"Deals"]];
   const B=[{l:"Overdue",t:n=>n<0,cls:"hot"},{l:"Today",t:n=>n===0,cls:"now"}];
   for(let i=1;i<=6;i++){const d=today();d.setDate(d.getDate()+i);B.push({l:d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric"}),t:n=>n===i,cls:""});}
-  const rows=B.map(b=>({l:b.l,cls:b.cls,v:src.map(s=>s[1].filter(n=>n!=null&&b.t(n)).length)}));
+  const rows=B.map(b=>{const it=src.map(s=>s[1].filter(r=>{const n=s[2](r);return n!=null&&b.t(n)}));return {l:b.l,cls:b.cls,it,v:it.map(a=>a.length)}});
   const max=Math.max(1,...rows.map(r=>r.v[0]+r.v[1]+r.v[2]));
   const lg=`<div class="legend">${src.map((s,i)=>`<span><i class="sw" style="background:${CAT[i]}"></i>${s[0]}</span>`).join("")}</div>`;
-  const cols=rows.map(r=>{const tot=r.v[0]+r.v[1]+r.v[2];return `<div class="col"><div class="tot">${tot||""}</div><div class="stack" style="height:${tot/max*150}px">${r.v.map((n,i)=>n?`<div class="seg" style="flex:${n};background:${CAT[i]}" data-tip="${esc(r.l+" · "+src[i][0]+": "+n)}"></div>`:"").join("")}</div></div>`}).join("");
+  const cols=rows.map(r=>{const tot=r.v[0]+r.v[1]+r.v[2];return `<div class="col"><div class="tot">${tot||""}</div><div class="stack" style="height:${tot/max*150}px">${r.v.map((n,i)=>n?`<div class="seg"${dk(src[i][0]+" · "+r.l,src[i][3],r.it[i])} style="flex:${n};background:${CAT[i]}" data-tip="${esc(r.l+" · "+src[i][0]+": "+n)}"></div>`:"").join("")}</div></div>`}).join("");
   const lab=`<div class="col-l">${rows.map(r=>`<div class="${r.cls}">${esc(r.l)}</div>`).join("")}</div>`;
   const tb=`<table><thead><tr><th>Day</th>${src.map(s=>`<th class="num">${s[0]}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.l)}</td>${r.v.map(n=>`<td class="num">${n}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   return card(title,"What is overdue, due today and coming up over the next six days",lg+`<div class="cols">${cols}</div>`+lab,tb,cls);
 }
-function segCard(title,hint,items,colors,fmt,cls){
+function segCard(title,hint,items,colors,fmt,cls,mod){
   const tot=sum(items,i=>i.n);
   if(!tot)return card(title,hint,`<div class="empty">No records for this selection.</div>`,null,cls);
-  const bar=`<div class="seg-bar">${items.map((it,i)=>it.n?`<div style="flex:${it.n} 1 0;background:${colors[i]}" data-tip="${esc(it.label+": "+it.n+" ("+pct(it.n,tot)+")"+(it.v!=null?" · "+fmt(it.v):""))}"></div>`:"").join("")}</div>`;
-  const lg=`<div class="seg-l">${items.map((it,i)=>`<span><i class="sw" style="background:${colors[i]}"></i>${esc(it.label)}<b>${it.n}${it.v!=null?" · "+fmt(it.v):""}</b></span>`).join("")}</div>`;
+  const bar=`<div class="seg-bar">${items.map((it,i)=>it.n?`<div${dk(it.label,mod,it.items)} style="flex:${it.n} 1 0;background:${colors[i]}" data-tip="${esc(it.label+": "+it.n+" ("+pct(it.n,tot)+")"+(it.v!=null?" · "+fmt(it.v):""))}"></div>`:"").join("")}</div>`;
+  const lg=`<div class="seg-l">${items.map((it,i)=>`<span${dk(it.label,mod,it.items)}><i class="sw" style="background:${colors[i]}"></i>${esc(it.label)}<b>${it.n}${it.v!=null?" · "+fmt(it.v):""}</b></span>`).join("")}</div>`;
   return card(title,hint,bar+lg,null,cls);
 }
-const leadSeg=(M,title,cls)=>segCard(title,M.liveLeads.length+" active project leads by contact status",LEAD_ST.map(s=>({label:s,n:M.liveLeads.filter(l=>l.Lead_Status===s).length})),CAT,null,cls);
-const stageSeg=(M,title,cls)=>segCard(title,M.open.length+" open RFQs, from received to negotiation",STAGES.map(s=>{const it=M.open.filter(d=>d.Stage===s);return {label:s,n:it.length,v:sum(it,d=>d.Amount)}}),SEQ,sar,cls);
+const leadSeg=(M,title,cls)=>segCard(title,M.liveLeads.length+" active project leads by contact status",LEAD_ST.map(s=>{const it=M.liveLeads.filter(l=>l.Lead_Status===s);return {label:s,n:it.length,items:it}}),CAT,null,cls,"Leads");
+const stageSeg=(M,title,cls)=>segCard(title,M.open.length+" open RFQs, from received to negotiation",STAGES.map(s=>{const it=M.open.filter(d=>d.Stage===s);return {label:s,n:it.length,v:sum(it,d=>d.Amount),items:it}}),SEQ,sar,cls,"Deals");
 function repCards(X){
   const ids=[...new Set([...X.leads,...X.deals,...X.tasks].map(oid).filter(Boolean))];
   const rows=ids.map(id=>{const Y={leads:X.leads.filter(r=>oid(r)===id),conv:X.conv.filter(r=>oid(r)===id),deals:X.deals.filter(r=>oid(r)===id),orders:[],tasks:X.tasks.filter(r=>oid(r)===id)};const m=metrics(Y);return {id,name:uname(id),m,T:track(Y,m),openV:sum(m.open,d=>d.Amount),wonV:sum(m.won,d=>d.Amount)}}).sort((a,b)=>a.T.p-b.T.p);
   if(!rows.length)return card("Team accountability","Each sales rep at a glance",`<div class="empty">No records for this selection.</div>`,null,"w12");
-  const chip=(n,l)=>n?`<span class="tag crit">▲ ${n} ${l}</span>`:`<span class="tag good">✓ 0 ${l}</span>`;
+  const chip=(n,l,d)=>n?`<span class="tag crit"${d}>▲ ${n} ${l}</span>`:`<span class="tag good">✓ 0 ${l}</span>`;
   const cards=rows.map(r=>{const ini=r.name.split(" ").map(w=>w[0]).slice(0,2).join("").toUpperCase();const tot=r.m.open.length;
     return `<div class="rep"><div class="rep-h"><div class="av">${esc(ini)}</div><div><div class="nm">${esc(r.name)}</div><div class="muted small">${r.T.late} overdue of ${r.T.total} dated actions</div></div>${ring(r.T.p,"on time").replace("<span>on time</span>","")}</div>
-    <div class="stats"><div><div class="l">Active leads</div><div class="v">${r.m.liveLeads.length}</div></div><div><div class="l">Open RFQs</div><div class="v">${tot} · ${sar(r.openV)}</div></div><div><div class="l">Won</div><div class="v">${sar(r.wonV)}</div></div></div>
-    ${tot?`<div><div class="seg-bar" style="height:12px">${STAGES.map((s,i)=>{const n=r.m.open.filter(d=>d.Stage===s).length;return n?`<div style="flex:${n} 1 0;background:${SEQ[i]}" data-tip="${esc(r.name+" · "+s+": "+n)}"></div>`:""}).join("")}</div><div class="muted small" style="margin-top:4px">Open RFQs by stage, received to negotiation</div></div>`:""}
-    <div class="chips">${chip(r.m.untouched.length,"untouched leads")}${chip(r.m.fuOver.length,"late follow-ups")}${chip(r.m.tOver.length,"late tasks")}</div></div>`}).join("");
+    <div class="stats"><div${dk(r.name+" · active leads","Leads",r.m.liveLeads)}><div class="l">Active leads</div><div class="v">${r.m.liveLeads.length}</div></div><div${dk(r.name+" · open RFQs","Deals",r.m.open)}><div class="l">Open RFQs</div><div class="v">${tot} · ${sar(r.openV)}</div></div><div${dk(r.name+" · orders won","Deals",r.m.won)}><div class="l">Won</div><div class="v">${sar(r.wonV)}</div></div></div>
+    ${tot?`<div><div class="seg-bar" style="height:12px">${STAGES.map((s,i)=>{const n=r.m.open.filter(d=>d.Stage===s).length;return n?`<div${dk(r.name+" · "+s,"Deals",r.m.open.filter(d=>d.Stage===s))} style="flex:${n} 1 0;background:${SEQ[i]}" data-tip="${esc(r.name+" · "+s+": "+n)}"></div>`:""}).join("")}</div><div class="muted small" style="margin-top:4px">Open RFQs by stage, received to negotiation</div></div>`:""}
+    <div class="chips">${chip(r.m.untouched.length,"untouched leads",dk(r.name+" · untouched leads","Leads",r.m.untouched))}${chip(r.m.fuOver.length,"late follow-ups",dk(r.name+" · late follow-ups","Leads",r.m.fuOver))}${chip(r.m.tOver.length,"late tasks",dk(r.name+" · late tasks","Tasks",r.m.tOver))}</div></div>`}).join("");
   const tb=`<div class="scroll"><table><thead><tr><th>Sales rep</th><th class="num">On time</th><th class="num">Active leads</th><th class="num">Untouched</th><th class="num">Late follow-ups</th><th class="num">Late tasks</th><th class="num">Open RFQs</th><th class="num">Open value</th><th class="num">Won value</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td class="num">${r.T.p}%</td><td class="num">${r.m.liveLeads.length}</td><td class="num">${r.m.untouched.length}</td><td class="num">${r.m.fuOver.length}</td><td class="num">${r.m.tOver.length}</td><td class="num">${r.m.open.length}</td><td class="num">${sar(r.openV)}</td><td class="num">${sar(r.wonV)}</td></tr>`).join("")}</tbody></table></div>`;
   return card("Team accountability","Each sales rep at a glance, the one needing most attention first",`<div class="reps">${cards}</div>`,tb,"w12");
 }
@@ -435,22 +469,22 @@ function focusCard(X,M){
 
 /* ---------- role layouts ---------- */
 function render(){
-  cardSeq=0;const X=scoped(),M=metrics(X);
+  cardSeq=0;DR=[];closeDrill();const X=scoped(),M=metrics(X);
   const openV=sum(M.open,d=>d.Amount),wonV=sum(M.won,d=>d.Amount),lostV=sum(M.lost,d=>d.Amount);
   const first=(S.me.full_name||"").split(" ")[0];
   let k="",g="";
   if(ROLE==="director"){
     $("eyebrow").textContent="Group sales overview";$("title").textContent="Sales Director Dashboard";$("subtitle").textContent="All group companies and business units · "+S.me.full_name;
-    k=kpi("Open RFQ value",sar(openV),M.open.length+" open RFQs")+kpi("Orders won",sar(wonV),M.won.length+" orders")+kpi("Win rate",pct(M.won.length,M.won.length+M.lost.length),"won vs lost RFQs")+kpi("Lost value",sar(lostV),M.lost.length+" lost RFQs")+kpi("Unattended leads",String(M.untouched.length),"not yet contacted",M.untouched.length?"crit":"good")+kpi("Overdue actions",String(M.tOver.length+M.fuOver.length),"tasks and lead follow-ups",(M.tOver.length+M.fuOver.length)?"crit":"good");
+    k=kpi("Open RFQ value",sar(openV),M.open.length+" open RFQs","",dk("Open RFQs","Deals",M.open))+kpi("Orders won",sar(wonV),M.won.length+" orders","",dk("Orders won","Deals",M.won))+kpi("Win rate",pct(M.won.length,M.won.length+M.lost.length),"won vs lost RFQs")+kpi("Lost value",sar(lostV),M.lost.length+" lost RFQs","",dk("Lost RFQs","Deals",M.lost))+kpi("Unattended leads",String(M.untouched.length),"not yet contacted",M.untouched.length?"crit":"good",dk("Unattended project leads","Leads",M.untouched))+kpi("Overdue actions",String(M.tOver.length+M.fuOver.length),"tasks and lead follow-ups",(M.tOver.length+M.fuOver.length)?"crit":"good");
     g=funnelCard(X,M)+valueBy(X,M,"Group_Company","Pipeline by group company","Open RFQ value and orders won for each entity")+valueBy(X,M,"Business_Unit","Pipeline by business unit","Open RFQ value and orders won for each business line")+stageCard(M)+lostCard(M)+sourceCard(X)+teamCard(X,"w12")+L.top(M)+L.ebs(M);
   }else if(ROLE==="manager"){
     $("eyebrow").textContent="Team follow-up and accountability";$("title").textContent="Sales Manager Dashboard";$("subtitle").textContent="What needs chasing today · "+S.me.full_name;
-    k=kpi("Unattended leads",String(M.untouched.length),"not yet contacted",M.untouched.length?"crit":"good")+kpi("Overdue follow-ups",String(M.fuOver.length),M.fuToday.length+" more due today",M.fuOver.length?"crit":"good")+kpi("Overdue tasks",String(M.tOver.length),M.tToday.length+" more due today",M.tOver.length?"crit":"good")+kpi("RFQs due in 7 days",String(M.rfqDue.length),"not yet quoted",M.rfqDue.length?"warn":"good")+kpi("Quotations waiting",String(M.stalled.length),"no decision for 7+ days",M.stalled.length?"warn":"good")+kpi("Open RFQ value",sar(openV),M.open.length+" open RFQs");
+    k=kpi("Unattended leads",String(M.untouched.length),"not yet contacted",M.untouched.length?"crit":"good",dk("Unattended project leads","Leads",M.untouched))+kpi("Overdue follow-ups",String(M.fuOver.length),M.fuToday.length+" more due today",M.fuOver.length?"crit":"good",dk("Overdue lead follow-ups","Leads",M.fuOver))+kpi("Overdue tasks",String(M.tOver.length),M.tToday.length+" more due today",M.tOver.length?"crit":"good",dk("Overdue tasks","Tasks",M.tOver))+kpi("RFQs due in 7 days",String(M.rfqDue.length),"not yet quoted",M.rfqDue.length?"warn":"good",dk("RFQs due in 7 days","Deals",M.rfqDue))+kpi("Quotations waiting",String(M.stalled.length),"no decision for 7+ days",M.stalled.length?"warn":"good",dk("Quotations waiting for a decision","Deals",M.stalled))+kpi("Open RFQ value",sar(openV),M.open.length+" open RFQs","",dk("Open RFQs","Deals",M.open));
     g=heroCard(X,M,"Team follow-up health","The team is","w4")+agendaCard(X,M,"Team workload this week","w8")+repCards(X)+leadSeg(M,"Project leads by status")+stageSeg(M,"Open RFQs by stage")+L.untouched(M)+L.followups(M)+L.tasks(X,M)+L.rfqDue(M)+L.stalled(M)+funnelCard(X,M)+valueBy(X,M,"Business_Unit","Pipeline by business unit","Open RFQ value and orders won for each business line")+lostCard(M)+L.ebs(M,"w12");
   }else{
     $("eyebrow").textContent="My day";$("title").textContent="Hello, "+first;$("subtitle").textContent="Your leads, RFQs and follow-ups";
     const todo=M.tOver.length+M.fuOver.length;
-    k=kpi("Overdue items",String(todo),"tasks and lead follow-ups",todo?"crit":"good")+kpi("Due today",String(M.tToday.length+M.fuToday.length),"tasks and follow-ups")+kpi("Leads to contact",String(M.untouched.length),"not yet contacted",M.untouched.length?"warn":"good")+kpi("My open RFQs",String(M.open.length),sar(openV))+kpi("RFQs due in 7 days",String(M.rfqDue.length),"quotation not yet sent",M.rfqDue.length?"warn":"good")+kpi("My orders won",sar(wonV),M.won.length+" orders · win rate "+pct(M.won.length,M.won.length+M.lost.length));
+    k=kpi("Overdue items",String(todo),"tasks and lead follow-ups",todo?"crit":"good",dk("My overdue tasks","Tasks",M.tOver)||dk("My overdue lead follow-ups","Leads",M.fuOver))+kpi("Due today",String(M.tToday.length+M.fuToday.length),"tasks and follow-ups")+kpi("Leads to contact",String(M.untouched.length),"not yet contacted",M.untouched.length?"warn":"good",dk("Leads to contact","Leads",M.untouched))+kpi("My open RFQs",String(M.open.length),sar(openV),"",dk("My open RFQs","Deals",M.open))+kpi("RFQs due in 7 days",String(M.rfqDue.length),"quotation not yet sent",M.rfqDue.length?"warn":"good",dk("RFQs due in 7 days","Deals",M.rfqDue))+kpi("My orders won",sar(wonV),M.won.length+" orders · win rate "+pct(M.won.length,M.won.length+M.lost.length),"",dk("My orders won","Deals",M.won));
     g=heroCard(X,M,"My follow-up health","You are","w4")+agendaCard(X,M,"My week","w8")+focusCard(X,M)+stageSeg(M,"My RFQs by stage")+leadSeg(M,"My project leads by status")+kanban(M).replace("My RFQs by stage","My RFQ board")+L.tasks(X,M,"",true)+L.followups(M)+L.untouched(M)+L.rfqDue(M)+L.stalled(M)+funnelCard(X,M)+L.ebs(M,"w12");
   }
   $("kpis").innerHTML=k;$("grid").innerHTML=g;
@@ -460,13 +494,15 @@ function render(){
 }
 
 /* ---------- interactions ---------- */
-function openRec(mod,id){if(window.ZOHO&&ZOHO.CRM&&ZOHO.CRM.UI)ZOHO.CRM.UI.Record.open({Entity:mod,RecordID:id});}
+function openRec(mod,id){if(window.ZOHO&&ZOHO.CRM&&ZOHO.CRM.UI)ZOHO.CRM.UI.Record.open({Entity:mod,RecordID:id,Target:"_blank"});}
 document.addEventListener("click",e=>{
   const t=e.target.closest("[data-toggle]");
   if(t){const id=t.dataset.toggle,on=$(id+"t").hidden;$(id+"t").hidden=!on;$(id+"v").hidden=on;t.textContent=on?"Chart":"Table";t.setAttribute("aria-pressed",on);return;}
-  const r=e.target.closest(".row");if(r)openRec(r.dataset.mod,r.dataset.id);
+  const r=e.target.closest(".row");if(r){openRec(r.dataset.mod,r.dataset.id);return;}
+  if(e.target.id==="ov"||e.target.id==="drX"){closeDrill();return;}
+  const d=e.target.closest("[data-drill]");if(d)openDrill(+d.dataset.drill);
 });
-document.addEventListener("keydown",e=>{if(e.key==="Enter"){const r=e.target.closest&&e.target.closest("tr.row");if(r)openRec(r.dataset.mod,r.dataset.id);}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeDrill();return;}if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches("[data-drill]")){e.preventDefault();openDrill(+e.target.dataset.drill);return;}if(e.key==="Enter"){const r=e.target.closest&&e.target.closest("tr.row");if(r)openRec(r.dataset.mod,r.dataset.id);}});
 const tip=$("tip");
 document.addEventListener("mousemove",e=>{const t=e.target.closest&&e.target.closest("[data-tip]");if(!t){tip.style.opacity=0;return;}tip.textContent=t.dataset.tip;tip.style.opacity=1;tip.style.left=Math.min(e.clientX+12,window.innerWidth-270)+"px";tip.style.top=(e.clientY+14)+"px";});
 
