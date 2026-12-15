@@ -86,10 +86,50 @@ tr.row{cursor:pointer}tr.row:hover td{background:#eef5fc}
 .kitem{background:#fff;border-radius:8px;padding:8px 10px;margin-bottom:6px;border:1px solid var(--line);cursor:pointer;display:block;width:100%;text-align:left}
 .kitem:hover{border-color:var(--s1)}
 .kitem .t{font-size:12.5px;font-weight:600;overflow-wrap:anywhere}
+.hero{display:flex;gap:18px;align-items:center}
+.ring{flex:none;position:relative;width:132px;height:132px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .c b{font-size:28px;letter-spacing:-.02em;line-height:1}
+.ring .c span{font-size:11px;color:var(--ink2);margin-top:3px}
+.hero-t{min-width:0}.hero-t .big{font-size:17px;font-weight:650;color:var(--navy)}
+.hero-t ul{margin:8px 0 0;padding:0;list-style:none;font-size:13px;display:flex;flex-direction:column;gap:5px}
+.hero-t li{display:flex;align-items:center;gap:8px}
+.cols{display:flex;align-items:flex-end;gap:10px;height:190px;border-bottom:1px solid var(--axis);padding:0 4px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.col .tot{font-size:12px;font-weight:650;margin-bottom:4px;font-variant-numeric:tabular-nums}
+.col .stack{width:100%;max-width:54px;display:flex;flex-direction:column-reverse;gap:2px}
+.col .seg{border-radius:4px;min-height:3px;transition:height .5s ease}
+.col:hover .seg{filter:brightness(.93)}
+.col-l{display:flex;gap:10px;padding:6px 4px 0}
+.col-l div{flex:1;text-align:center;font-size:11.5px;color:var(--ink2);min-width:0}
+.col-l div.hot{color:var(--crittx);font-weight:650}.col-l div.now{color:var(--ink);font-weight:650}
+.seg-bar{display:flex;gap:2px;height:26px;border-radius:6px;overflow:hidden}
+.seg-bar div{min-width:4px;transition:flex-grow .5s ease}
+.seg-bar div:hover{filter:brightness(.93)}
+.seg-l{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px 14px;margin-top:12px;font-size:12.5px}
+.seg-l span{display:flex;align-items:center;gap:7px}.seg-l b{margin-left:auto;white-space:nowrap;padding-left:8px;font-variant-numeric:tabular-nums}
+.reps{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.rep{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;background:linear-gradient(180deg,#f7fafd,#fff 60%)}
+.rep-h{display:flex;align-items:center;gap:12px}
+.av{width:44px;height:44px;border-radius:50%;background:var(--navy2);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:650;flex:none}
+.rep-h .nm{font-weight:650;font-size:15px}.rep-h .ring{width:62px;height:62px;margin-left:auto}
+.rep-h .ring .c b{font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stats div{background:#f4f6f9;border-radius:8px;padding:7px 9px}
+.stats .l{font-size:11px;color:var(--ink2)}.stats .v{font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.focus{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.fx{border:1px solid var(--line);border-left:4px solid var(--axis);border-radius:10px;padding:10px 12px;background:#fff;cursor:pointer;text-align:left;display:block;width:100%}
+.fx:hover{box-shadow:0 4px 14px rgba(14,42,71,.1)}
+.fx.crit{border-left-color:var(--crit)}.fx.warn{border-left-color:var(--warn)}
+.fx .k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink2)}
+.fx .t{font-weight:650;margin:2px 0 6px;overflow-wrap:anywhere}
+@media (max-width:700px){.hero{flex-direction:column;align-items:flex-start}}
 #tip{position:fixed;pointer-events:none;background:#191919;color:#fff;font-size:12px;padding:6px 9px;border-radius:6px;opacity:0;transition:opacity .12s;z-index:9;max-width:260px}
 #state{padding:60px 24px;text-align:center;color:var(--ink2);max-width:720px;margin:0 auto;line-height:1.6}
 .diag{margin-top:14px;font-size:12px;color:var(--ink2);text-align:center}
-@media (prefers-reduced-motion:reduce){.bar,.f-bar{transition:none}}
+@media (prefers-reduced-motion:reduce){.bar,.f-bar,.seg,.seg-bar div{transition:none}}
 </style>
 </head>
 <body>
@@ -330,6 +370,69 @@ function kanban(M){
   return card("My RFQs by stage","Select an RFQ to open it in the CRM",`<div class="kan">${cols}</div>`,null,"w12");
 }
 
+/* ---------- visual blocks for manager and rep ---------- */
+const CAT=["#1b64be","#f47230","#00b894","#f2a600","#ee7fac"],SEQ=["#84b9f3","#338ced","#1b64be","#0e3d7e"];
+const LEAD_ST=["Not Contacted","Attempted to Contact","Contacted","Pre-Qualified","Contact in Future"];
+function track(X,M){
+  const due=[...X.tasks.map(t=>diff(t.Due_Date)),...M.liveLeads.map(l=>diff(l.Next_Follow_up_Date)),...M.open.filter(d=>["RFQ Received","Technical Review"].includes(d.Stage)).map(d=>diff(d.RFQ_Due_Date))].filter(n=>n!=null);
+  const late=due.filter(n=>n<0).length;
+  return {total:due.length,late,today:due.filter(n=>n===0).length,p:due.length?Math.round((due.length-late)/due.length*100):100};
+}
+function ring(p,sub){
+  const st=p>=85?"good":p>=60?"warn":"crit",c={good:"var(--good)",warn:"var(--warn)",crit:"var(--crit)"}[st],r=52,C=2*Math.PI*r;
+  return `<div class="ring" role="img" aria-label="${p}% ${esc(sub)}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${r}" fill="none" stroke="#e7e7e7" stroke-width="10"/><circle cx="60" cy="60" r="${r}" fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C*p/100} ${C}"/></svg><div class="c"><b>${p}%</b><span>${esc(sub)}</span></div></div>`;
+}
+function heroCard(X,M,title,who,cls){
+  const T=track(X,M),st=T.p>=85?"good":T.p>=60?"warn":"crit";
+  const head=st==="good"?who+" on top of the follow-ups":st==="warn"?"Some follow-ups are slipping":"Follow-ups need attention now";
+  const li=(c,txt)=>`<li><span class="dot" style="background:${c}"></span>${txt}</li>`;
+  const h=`<div class="hero">${ring(T.p,"on time")}<div class="hero-t"><div class="big">${esc(head)}</div><ul>${li("var(--crit)",`<b>${T.late}</b>&nbsp;overdue of ${T.total} dated actions`)}${li("var(--warn)",`<b>${T.today}</b>&nbsp;due today`)}${li("var(--s1)",`<b>${M.untouched.length}</b>&nbsp;leads not yet contacted`)}${li("var(--s1)",`<b>${M.stalled.length}</b>&nbsp;quotations waiting 7+ days`)}</ul></div></div>`;
+  return card(title,"Share of dated tasks, lead follow-ups and RFQ deadlines that are not overdue",h,null,cls);
+}
+function agendaCard(X,M,title,cls){
+  const src=[["Tasks",X.tasks.map(t=>diff(t.Due_Date))],["Lead follow-ups",M.liveLeads.map(l=>diff(l.Next_Follow_up_Date))],["RFQ deadlines",M.open.filter(d=>["RFQ Received","Technical Review"].includes(d.Stage)).map(d=>diff(d.RFQ_Due_Date))]];
+  const B=[{l:"Overdue",t:n=>n<0,cls:"hot"},{l:"Today",t:n=>n===0,cls:"now"}];
+  for(let i=1;i<=6;i++){const d=today();d.setDate(d.getDate()+i);B.push({l:d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric"}),t:n=>n===i,cls:""});}
+  const rows=B.map(b=>({l:b.l,cls:b.cls,v:src.map(s=>s[1].filter(n=>n!=null&&b.t(n)).length)}));
+  const max=Math.max(1,...rows.map(r=>r.v[0]+r.v[1]+r.v[2]));
+  const lg=`<div class="legend">${src.map((s,i)=>`<span><i class="sw" style="background:${CAT[i]}"></i>${s[0]}</span>`).join("")}</div>`;
+  const cols=rows.map(r=>{const tot=r.v[0]+r.v[1]+r.v[2];return `<div class="col"><div class="tot">${tot||""}</div><div class="stack" style="height:${tot/max*150}px">${r.v.map((n,i)=>n?`<div class="seg" style="flex:${n};background:${CAT[i]}" data-tip="${esc(r.l+" · "+src[i][0]+": "+n)}"></div>`:"").join("")}</div></div>`}).join("");
+  const lab=`<div class="col-l">${rows.map(r=>`<div class="${r.cls}">${esc(r.l)}</div>`).join("")}</div>`;
+  const tb=`<table><thead><tr><th>Day</th>${src.map(s=>`<th class="num">${s[0]}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.l)}</td>${r.v.map(n=>`<td class="num">${n}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  return card(title,"What is overdue, due today and coming up over the next six days",lg+`<div class="cols">${cols}</div>`+lab,tb,cls);
+}
+function segCard(title,hint,items,colors,fmt,cls){
+  const tot=sum(items,i=>i.n);
+  if(!tot)return card(title,hint,`<div class="empty">No records for this selection.</div>`,null,cls);
+  const bar=`<div class="seg-bar">${items.map((it,i)=>it.n?`<div style="flex:${it.n} 1 0;background:${colors[i]}" data-tip="${esc(it.label+": "+it.n+" ("+pct(it.n,tot)+")"+(it.v!=null?" · "+fmt(it.v):""))}"></div>`:"").join("")}</div>`;
+  const lg=`<div class="seg-l">${items.map((it,i)=>`<span><i class="sw" style="background:${colors[i]}"></i>${esc(it.label)}<b>${it.n}${it.v!=null?" · "+fmt(it.v):""}</b></span>`).join("")}</div>`;
+  return card(title,hint,bar+lg,null,cls);
+}
+const leadSeg=(M,title,cls)=>segCard(title,M.liveLeads.length+" active project leads by contact status",LEAD_ST.map(s=>({label:s,n:M.liveLeads.filter(l=>l.Lead_Status===s).length})),CAT,null,cls);
+const stageSeg=(M,title,cls)=>segCard(title,M.open.length+" open RFQs, from received to negotiation",STAGES.map(s=>{const it=M.open.filter(d=>d.Stage===s);return {label:s,n:it.length,v:sum(it,d=>d.Amount)}}),SEQ,sar,cls);
+function repCards(X){
+  const ids=[...new Set([...X.leads,...X.deals,...X.tasks].map(oid).filter(Boolean))];
+  const rows=ids.map(id=>{const Y={leads:X.leads.filter(r=>oid(r)===id),conv:X.conv.filter(r=>oid(r)===id),deals:X.deals.filter(r=>oid(r)===id),orders:[],tasks:X.tasks.filter(r=>oid(r)===id)};const m=metrics(Y);return {id,name:uname(id),m,T:track(Y,m),openV:sum(m.open,d=>d.Amount),wonV:sum(m.won,d=>d.Amount)}}).sort((a,b)=>a.T.p-b.T.p);
+  if(!rows.length)return card("Team accountability","Each sales rep at a glance",`<div class="empty">No records for this selection.</div>`,null,"w12");
+  const chip=(n,l)=>n?`<span class="tag crit">▲ ${n} ${l}</span>`:`<span class="tag good">✓ 0 ${l}</span>`;
+  const cards=rows.map(r=>{const ini=r.name.split(" ").map(w=>w[0]).slice(0,2).join("").toUpperCase();const tot=r.m.open.length;
+    return `<div class="rep"><div class="rep-h"><div class="av">${esc(ini)}</div><div><div class="nm">${esc(r.name)}</div><div class="muted small">${r.T.late} overdue of ${r.T.total} dated actions</div></div>${ring(r.T.p,"on time").replace("<span>on time</span>","")}</div>
+    <div class="stats"><div><div class="l">Active leads</div><div class="v">${r.m.liveLeads.length}</div></div><div><div class="l">Open RFQs</div><div class="v">${tot} · ${sar(r.openV)}</div></div><div><div class="l">Won</div><div class="v">${sar(r.wonV)}</div></div></div>
+    ${tot?`<div><div class="seg-bar" style="height:12px">${STAGES.map((s,i)=>{const n=r.m.open.filter(d=>d.Stage===s).length;return n?`<div style="flex:${n} 1 0;background:${SEQ[i]}" data-tip="${esc(r.name+" · "+s+": "+n)}"></div>`:""}).join("")}</div><div class="muted small" style="margin-top:4px">Open RFQs by stage, received to negotiation</div></div>`:""}
+    <div class="chips">${chip(r.m.untouched.length,"untouched leads")}${chip(r.m.fuOver.length,"late follow-ups")}${chip(r.m.tOver.length,"late tasks")}</div></div>`}).join("");
+  const tb=`<div class="scroll"><table><thead><tr><th>Sales rep</th><th class="num">On time</th><th class="num">Active leads</th><th class="num">Untouched</th><th class="num">Late follow-ups</th><th class="num">Late tasks</th><th class="num">Open RFQs</th><th class="num">Open value</th><th class="num">Won value</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td class="num">${r.T.p}%</td><td class="num">${r.m.liveLeads.length}</td><td class="num">${r.m.untouched.length}</td><td class="num">${r.m.fuOver.length}</td><td class="num">${r.m.tOver.length}</td><td class="num">${r.m.open.length}</td><td class="num">${sar(r.openV)}</td><td class="num">${sar(r.wonV)}</td></tr>`).join("")}</tbody></table></div>`;
+  return card("Team accountability","Each sales rep at a glance, the one needing most attention first",`<div class="reps">${cards}</div>`,tb,"w12");
+}
+function focusCard(X,M){
+  const it=[];
+  X.tasks.forEach(t=>{const n=diff(t.Due_Date);if(n!=null&&n<=0)it.push({n,k:"Task",t:t.Subject,s:t.What_Id&&t.What_Id.name,mod:"Tasks",id:t.id,d:t.Due_Date})});
+  M.liveLeads.forEach(l=>{const n=diff(l.Next_Follow_up_Date);if(n!=null&&n<=0)it.push({n,k:"Lead follow-up",t:l.Project_Name||l.Full_Name,s:l.Company,mod:"Leads",id:l.id,d:l.Next_Follow_up_Date})});
+  M.rfqDue.forEach(d=>{const n=diff(d.RFQ_Due_Date);if(n<=2)it.push({n,k:"RFQ deadline",t:d.Deal_Name,s:acct(d)+" · "+sar(d.Amount),mod:"Deals",id:d.id,d:d.RFQ_Due_Date})});
+  it.sort((a,b)=>a.n-b.n);
+  const h=it.length?`<div class="focus">${it.slice(0,8).map(x=>`<button type="button" class="fx row ${x.n<0?"crit":"warn"}" data-mod="${x.mod}" data-id="${esc(x.id)}"><div class="k">${esc(x.k)}</div><div class="t">${esc(x.t)}</div><div class="muted small" style="margin-bottom:6px">${esc(x.s||"")}</div>${dueTag(x.d)}</button>`).join("")}</div>`:`<div class="empty">Nothing urgent. You are up to date.</div>`;
+  return card("Focus now",it.length?`The ${Math.min(8,it.length)} most urgent of ${it.length} items that are overdue or due`:"Overdue and due items appear here",h,null,"w12");
+}
+
 /* ---------- role layouts ---------- */
 function render(){
   cardSeq=0;const X=scoped(),M=metrics(X);
@@ -343,12 +446,12 @@ function render(){
   }else if(ROLE==="manager"){
     $("eyebrow").textContent="Team follow-up and accountability";$("title").textContent="Sales Manager Dashboard";$("subtitle").textContent="What needs chasing today · "+S.me.full_name;
     k=kpi("Unattended leads",String(M.untouched.length),"not yet contacted",M.untouched.length?"crit":"good")+kpi("Overdue follow-ups",String(M.fuOver.length),M.fuToday.length+" more due today",M.fuOver.length?"crit":"good")+kpi("Overdue tasks",String(M.tOver.length),M.tToday.length+" more due today",M.tOver.length?"crit":"good")+kpi("RFQs due in 7 days",String(M.rfqDue.length),"not yet quoted",M.rfqDue.length?"warn":"good")+kpi("Quotations waiting",String(M.stalled.length),"no decision for 7+ days",M.stalled.length?"warn":"good")+kpi("Open RFQ value",sar(openV),M.open.length+" open RFQs");
-    g=teamCard(X,"w12")+L.untouched(M)+L.followups(M)+L.tasks(X,M)+L.rfqDue(M)+L.stalled(M)+funnelCard(X,M)+valueBy(X,M,"Business_Unit","Pipeline by business unit","Open RFQ value and orders won for each business line")+lostCard(M)+L.ebs(M,"w12");
+    g=heroCard(X,M,"Team follow-up health","The team is","w4")+agendaCard(X,M,"Team workload this week","w8")+repCards(X)+leadSeg(M,"Project leads by status")+stageSeg(M,"Open RFQs by stage")+L.untouched(M)+L.followups(M)+L.tasks(X,M)+L.rfqDue(M)+L.stalled(M)+funnelCard(X,M)+valueBy(X,M,"Business_Unit","Pipeline by business unit","Open RFQ value and orders won for each business line")+lostCard(M)+L.ebs(M,"w12");
   }else{
     $("eyebrow").textContent="My day";$("title").textContent="Hello, "+first;$("subtitle").textContent="Your leads, RFQs and follow-ups";
     const todo=M.tOver.length+M.fuOver.length;
     k=kpi("Overdue items",String(todo),"tasks and lead follow-ups",todo?"crit":"good")+kpi("Due today",String(M.tToday.length+M.fuToday.length),"tasks and follow-ups")+kpi("Leads to contact",String(M.untouched.length),"not yet contacted",M.untouched.length?"warn":"good")+kpi("My open RFQs",String(M.open.length),sar(openV))+kpi("RFQs due in 7 days",String(M.rfqDue.length),"quotation not yet sent",M.rfqDue.length?"warn":"good")+kpi("My orders won",sar(wonV),M.won.length+" orders · win rate "+pct(M.won.length,M.won.length+M.lost.length));
-    g=L.tasks(X,M,"",true)+L.followups(M)+L.untouched(M)+L.rfqDue(M)+kanban(M)+L.stalled(M)+funnelCard(X,M)+L.ebs(M,"w12");
+    g=heroCard(X,M,"My follow-up health","You are","w4")+agendaCard(X,M,"My week","w8")+focusCard(X,M)+stageSeg(M,"My RFQs by stage")+leadSeg(M,"My project leads by status")+kanban(M).replace("My RFQs by stage","My RFQ board")+L.tasks(X,M,"",true)+L.followups(M)+L.untouched(M)+L.rfqDue(M)+L.stalled(M)+funnelCard(X,M)+L.ebs(M,"w12");
   }
   $("kpis").innerHTML=k;$("grid").innerHTML=g;
   $("mode").textContent="Live CRM data";
@@ -368,25 +471,34 @@ const tip=$("tip");
 document.addEventListener("mousemove",e=>{const t=e.target.closest&&e.target.closest("[data-tip]");if(!t){tip.style.opacity=0;return;}tip.textContent=t.dataset.tip;tip.style.opacity=1;tip.style.left=Math.min(e.clientX+12,window.innerWidth-270)+"px";tip.style.top=(e.clientY+14)+"px";});
 
 /* ---------- boot ---------- */
-const NOCRM="<b>No connection to Zoho CRM.</b><br>This page only shows data when Zoho CRM loads it as a <b>widget</b>. Opening the link directly, or adding it as a plain URL web tab, gives it no access to records.<br>In the CRM: Setup → Developer Hub → Widgets → create a widget with External hosting and this page's address, then create a Web Tab with source Widget.";
-let started=false;
+const STEP={};let started=false;
+function showSteps(final){
+  if(S.data)return;
+  const rows=[["Zoho SDK script",STEP.sdk||"checking…"],["Loaded inside the CRM",window.self!==window.top?"yes":"no, opened directly"],["Handshake with CRM",STEP.init||"waiting…"],["Records",STEP.data||"waiting…"]];
+  $("state").innerHTML=(final?"<b>"+esc(final)+"</b><br>":"Connecting to Zoho CRM…<br>")+"<div style='display:inline-block;text-align:left;margin-top:10px;font-size:13px'>"+rows.map(r=>esc(r[0])+": <b>"+esc(r[1])+"</b>").join("<br>")+"</div>";
+}
+const step=(k,v)=>{STEP[k]=v;showSteps()};
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error("no reply after "+ms/1000+"s")),ms))]);
 async function start(){
-  if(started)return;started=true;
-  try{await loadLive();}catch(e){console.error(e);started=false;$("mode").textContent="Error";$("state").textContent="Could not start inside Zoho CRM: "+errText(e);return;}
+  if(started)return;started=true;step("init","ok");step("data","loading…");
+  try{await withTimeout(loadLive(),45000);}
+  catch(e){console.error(e);started=false;STEP.data="failed: "+errText(e);$("mode").textContent="Error";showSteps("Connected, but reading from Zoho CRM failed.");return;}
   buildFilters();render();
 }
 async function refresh(){
+  if(!S.data){location.reload();return;}
   $("stamp").textContent="Refreshing…";
-  try{await loadLive();}catch(e){console.error(e);}
+  try{await withTimeout(loadLive(),45000);}catch(e){console.error(e);$("stamp").textContent="Refresh failed";return;}
   buildFilters();render();
 }
 $("refresh").onclick=refresh;
 if(window.ZOHO&&ZOHO.embeddedApp){
+  step("sdk","loaded");
   ZOHO.embeddedApp.on("PageLoad",start);
-  const p=ZOHO.embeddedApp.init();if(p&&p.then)p.then(start);
-  setTimeout(()=>{if(!S.data){$("mode").textContent="Not connected";$("state").innerHTML=NOCRM;}},8000);
+  const p=ZOHO.embeddedApp.init();if(p&&p.then)p.then(start,e=>step("init","failed: "+errText(e)));
+  setTimeout(()=>{if(!started&&!S.data){STEP.init="no reply yet";$("mode").textContent="Not connected";showSteps("Zoho CRM has not answered. This page must be opened from a Widget web tab, not as a plain link.");}},15000);
   setInterval(()=>{if(S.live&&document.visibilityState==="visible")refresh();},5*60*1000);
-}else{$("mode").textContent="Not connected";$("state").innerHTML=NOCRM;}
+}else{STEP.sdk=window.ZOHO?"loaded":"not loaded";$("mode").textContent="Not connected";showSteps("This dashboard reads live records from Zoho CRM. Open it from its web tab inside the CRM.");}
 </script>
 </body>
 </html>
