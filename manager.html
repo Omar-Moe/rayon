@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales Manager Dashboard</title>
+<script src="https://live.zwidgets.com/js-sdk/1.5/ZohoEmbededAppSDK.min.js"></script>
+<style>
+:root{
+  --page:#f4f6f9; --surface:#ffffff; --ink:#191919; --ink2:#666666; --line:#e7e7e7; --axis:#c2c2c2;
+  --navy:#062f63; --navy2:#004890; --brand-red:#c8191e; --brand-cyan:#0090d8;
+  --s1:#1b64be; --s2:#f47230; --s3:#00b894;
+  --good:#0aac23; --warn:#fbb315; --serious:#f18a59; --crit:#dc3c3d;
+  --goodtx:#006c10; --crittx:#b42324;
+  --r:12px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+button,select{font:inherit;color:inherit}
+.top{background:linear-gradient(120deg,var(--navy),var(--navy2));color:#fff;padding:18px 24px 56px;position:relative}
+.top::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,#c8191e 0 30%,#f0603c 30% 50%,#f7c948 50% 65%,#0090d8 65% 82%,#004890 82%)}
+.brand{display:flex;gap:14px;align-items:center}
+.logo{background:#fff;border-radius:12px;padding:6px;width:60px;height:60px;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.logo img{max-width:100%;max-height:100%;display:block}
+.top-row{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.eyebrow{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#f7c948;font-weight:600}
+h1{font-size:22px;margin:2px 0 4px;font-weight:650;letter-spacing:-.01em}
+.sub{opacity:.85;font-size:13px}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.14);white-space:nowrap}
+.btn{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+.btn:hover{background:rgba(255,255,255,.2)}
+.btn:focus-visible,select:focus-visible,.row:focus-visible,.ghost:focus-visible{outline:2px solid #84b9f3;outline-offset:2px}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.filters label{font-size:11px;opacity:.8;display:flex;flex-direction:column;gap:3px}
+.filters select{min-width:190px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:#fff;color:var(--ink)}
+main{padding:0 24px 32px;margin-top:-40px;position:relative;z-index:1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{border-top:3px solid var(--navy2);background:var(--surface);border-radius:var(--r);padding:14px 16px;box-shadow:0 1px 2px rgba(14,42,71,.08),0 6px 18px rgba(14,42,71,.06);min-width:0}
+.kpi .l{font-size:12px;color:var(--ink2)}
+.kpi .v{font-size:26px;font-weight:650;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi .n{font-size:12px;color:var(--ink2);margin-top:2px}
+.kpi .flag{display:inline-flex;align-items:center;gap:5px;font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px;margin-top:14px}
+.card{background:var(--surface);border-radius:var(--r);padding:16px;box-shadow:0 1px 2px rgba(14,42,71,.06);min-width:0;grid-column:span 6}
+.card.w12{grid-column:span 12}.card.w4{grid-column:span 4}.card.w8{grid-column:span 8}
+@media (max-width:980px){.card,.card.w4,.card.w8{grid-column:span 12}}
+.card h2{font-size:15px;margin:0;font-weight:650;color:var(--navy)}
+.card .hint{font-size:12px;color:var(--ink2);margin:2px 0 12px}
+.head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.ghost{border:1px solid var(--line);background:#fff;border-radius:7px;padding:3px 9px;font-size:12px;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.ghost:hover{border-color:var(--axis);color:var(--ink)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--ink2);margin-bottom:8px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:10px;height:10px;border-radius:3px;display:inline-block}
+.bars{display:flex;flex-direction:column;gap:10px}
+.bar-row{display:grid;grid-template-columns:minmax(120px,34%) 1fr;gap:10px;align-items:center}
+.bar-label{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-tracks{display:flex;flex-direction:column;gap:2px;border-left:1px solid var(--axis);padding:1px 0}
+.bar-line{display:flex;align-items:center;gap:8px;height:14px}
+.bar{height:12px;border-radius:0 4px 4px 0;min-width:2px;transition:width .5s ease}
+.bar-line:hover .bar{filter:brightness(.92)}
+.bar-val{font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.funnel{display:flex;flex-direction:column;gap:6px}
+.f-step{display:grid;grid-template-columns:150px 1fr 60px;gap:10px;align-items:center}
+.f-bar{height:26px;border-radius:0 6px 6px 0;background:var(--s1);min-width:3px;transition:width .5s ease}
+.f-n{font-weight:650;font-variant-numeric:tabular-nums;text-align:right}
+.f-conv{font-size:12px;color:var(--ink2);padding-left:160px}
+.f-conv b{color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink2);text-align:left;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.row{cursor:pointer}tr.row:hover td{background:#eef5fc}
+.scroll{max-height:330px;overflow:auto}
+.scroll thead th{position:sticky;top:0;background:#fff}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:2px 8px;border-radius:999px;background:#eef2f6;color:#33475b;white-space:nowrap}
+.tag.crit{background:#fdecec;color:var(--crittx)}.tag.warn{background:#fff4d6;color:#6b4a00}.tag.good{background:#e4f6e7;color:var(--goodtx)}
+.muted{color:var(--ink2)}.small{font-size:12px}
+.empty{padding:22px 8px;text-align:center;color:var(--ink2);font-size:13px}
+.kan{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:980px){.kan{grid-template-columns:1fr 1fr}}
+.kcol{background:#f4f6f9;border-radius:10px;padding:10px;min-width:0}
+.kcol h3{font-size:12px;margin:0 0 8px;display:flex;justify-content:space-between;color:var(--ink2);font-weight:600}
+.kitem{background:#fff;border-radius:8px;padding:8px 10px;margin-bottom:6px;border:1px solid var(--line);cursor:pointer;display:block;width:100%;text-align:left}
+.kitem:hover{border-color:var(--s1)}
+.kitem .t{font-size:12.5px;font-weight:600;overflow-wrap:anywhere}
+#tip{position:fixed;pointer-events:none;background:#191919;color:#fff;font-size:12px;padding:6px 9px;border-radius:6px;opacity:0;transition:opacity .12s;z-index:9;max-width:260px}
+#state{padding:60px 24px;text-align:center;color:var(--ink2);max-width:720px;margin:0 auto;line-height:1.6}
+.diag{margin-top:14px;font-size:12px;color:var(--ink2);text-align:center}
+@media (prefers-reduced-motion:reduce){.bar,.f-bar{transition:none}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="top-row">
+    <div class="brand">
+      <div class="logo"><img src="data:image/png;base64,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" alt="Rayon logo"></div>
+      <div>
+        <div class="eyebrow" id="eyebrow"></div>
+        <h1 id="title"></h1>
+        <div class="sub" id="subtitle"></div>
+      </div>
+    </div>
+    <div class="actions">
+      <span class="pill" id="mode">Connecting…</span>
+      <span class="pill" id="stamp"></span>
+      <button class="btn" id="refresh" type="button">Refresh</button>
+    </div>
+  </div>
+  <div class="filters" id="filters"></div>
+</div>
+<main>
+  <div id="state">Loading records from Zoho CRM…</div>
+  <div id="app" hidden>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid" id="grid"></div>
+    <div class="diag" id="diag"></div>
+  </div>
+</main>
+<div id="tip" role="tooltip"></div>
+<script>
+"use strict";
+const ROLE="manager";            // director | manager | rep
+const STAGES=["RFQ Received","Technical Review","Quotation Submitted","Negotiation"];
+const WON="Order Won", LOST=["Closed Lost","Closed Lost to Competition"];
+const QUOTED=["Quotation Submitted","Negotiation",WON];
+const DEAD_LEAD=["Lost Lead","Junk Lead","Not Qualified"];
+const Q={
+ leads:"select Full_Name, Company, Project_Name, Project_Value, Lead_Status, Source_Platform, Group_Company, Business_Unit, Owner, Next_Follow_up_Date, Created_Time, Last_Activity_Time, Project_City from Leads where id is not null order by Created_Time desc",
+ conv:"select Owner, Group_Company, Business_Unit from Leads where Converted__s = true",
+ deals:"select Deal_Name, Account_Name.Account_Name, Stage, Amount, Closing_Date, Group_Company, Business_Unit, Owner, RFQ_Number, RFQ_Due_Date, Quotation_Submitted_Date, Reason_For_Loss__s, Competitor, EBS_Sync_Status, Next_Step, Lead_Conversion_Time, Modified_Time from Deals where id is not null order by Modified_Time desc",
+ tasks:"select Subject, Due_Date, Status, Priority, Owner, What_Id from Tasks where Status != 'Completed' order by Due_Date asc",
+ orders:"select Subject, Status, Grand_Total, EBS_Sync_Status, EBS_Order_No, Group_Company, Business_Unit, Owner, Account_Name.Account_Name, Due_Date from Sales_Orders where id is not null"
+};
+const S={live:false,me:null,users:{},data:null,f:{company:"",bu:"",rep:""}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sar=n=>{n=+n||0;const a=Math.abs(n);return "SAR "+(a>=1e9?(n/1e9).toFixed(2)+"B":a>=1e6?(n/1e6).toFixed(1)+"M":a>=1e3?(n/1e3).toFixed(0)+"K":n.toFixed(0))};
+const pct=(a,b)=>b?Math.round(a/b*100)+"%":"–";
+const day=s=>s?new Date(String(s).slice(0,10)+"T00:00:00"):null;
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const diff=s=>{const d=day(s);return d?Math.round((d-today())/864e5):null};
+const fmtD=s=>{const d=day(s);return d?d.toLocaleDateString("en-GB",{day:"2-digit",month:"short"}):"–"};
+const sum=(a,f)=>a.reduce((t,x)=>t+(+f(x)||0),0);
+const oid=r=>r.Owner&&r.Owner.id;
+const uname=id=>S.users[id]||"Unassigned";
+const acct=r=>r["Account_Name.Account_Name"]||"";
+
+/* ---------- data ---------- */
+const failed=r=>r&&typeof r==="object"&&!Array.isArray(r.data)&&(r.status==="error"||r.code||r.message);
+async function coqlAll(q){
+  let out=[],off=0;
+  for(;;){
+    const r=await ZOHO.CRM.API.coql({select_query:q+" limit "+off+", 200"});
+    if(failed(r))throw new Error(r.code||r.message||"COQL error");
+    const d=(r&&r.data)||[];out=out.concat(d);
+    if(!(r&&r.info&&r.info.more_records)||d.length<200||off>=1800)break;off+=200;
+  }
+  return out;
+}
+async function recordsAll(entity){
+  let out=[],page=1;
+  for(;;){
+    const r=await ZOHO.CRM.API.getAllRecords({Entity:entity,page:page,per_page:200});
+    if(failed(r))throw new Error(r.code||r.message||"Records error");
+    const d=(r&&r.data)||[];out=out.concat(d);
+    if(!(r&&r.info&&r.info.more_records)||!d.length||page>=10)break;page++;
+  }
+  out.forEach(x=>{const a=x.Account_Name;if(a&&typeof a==="object")x["Account_Name.Account_Name"]=a.name;});
+  return out;
+}
+const errText=e=>{try{return (e&&(e.message||e.code))||JSON.stringify(e)}catch(_){return String(e)}};
+// COQL first; if the org or SDK refuses the query, read the module through the records API instead
+async function fetchMod(key,entity){
+  try{const d=await coqlAll(Q[key]);S.diag[key]={n:d.length,via:"query"};return d;}
+  catch(e1){
+    try{let d=await recordsAll(entity);if(key==="tasks")d=d.filter(t=>t.Status!=="Completed");S.diag[key]={n:d.length,via:"records",note:errText(e1)};return d;}
+    catch(e2){S.diag[key]={n:0,via:"failed",note:errText(e1)+" / "+errText(e2)};return [];}
+  }
+}
+async function loadLive(){
+  S.diag={};
+  const me=await ZOHO.CRM.CONFIG.getCurrentUser();S.me=me.users[0];
+  try{const u=await ZOHO.CRM.API.getAllUsers({Type:"ActiveUsers"});(u.users||[]).forEach(x=>S.users[x.id]=x.full_name);}catch(e){}
+  S.users[S.me.id]=S.me.full_name;
+  const [leads,deals,tasks,orders]=await Promise.all([fetchMod("leads","Leads"),fetchMod("deals","Deals"),fetchMod("tasks","Tasks"),fetchMod("orders","Sales_Orders")]);
+  [...leads,...deals,...tasks,...orders].forEach(r=>{if(r.Owner&&r.Owner.id&&r.Owner.name&&!S.users[r.Owner.id])S.users[r.Owner.id]=r.Owner.name;});
+  let conv;
+  try{conv=await coqlAll(Q.conv);S.diag.conv={n:conv.length,via:"query"};}
+  catch(e){conv=deals.filter(d=>d.Lead_Conversion_Time!=null);S.diag.conv={n:conv.length,via:"records",note:errText(e)};}
+  S.data={leads,conv,deals,tasks,orders};S.live=true;
+}
+function diagHtml(){
+  const names={leads:"project leads",deals:"RFQs",tasks:"open tasks",orders:"orders",conv:"converted leads"},d=S.diag||{};
+  const parts=Object.keys(names).filter(k=>d[k]).map(k=>d[k].n+" "+names[k]+(d[k].via==="failed"?" (could not be read)":""));
+  const bad=Object.keys(d).filter(k=>d[k].via==="failed");
+  const total=(d.leads?d.leads.n:0)+(d.deals?d.deals.n:0);
+  let h="Loaded from Zoho CRM as "+esc(S.me.full_name)+": "+esc(parts.join(" · "))+".";
+  if(bad.length)h+=" <b>Error:</b> "+esc(bad.map(k=>names[k]+": "+d[k].note).join("; "));
+  else if(!total)h+=" <b>No records came back.</b> Check that this user's profile can view Project Leads and RFQs.";
+  return h;
+}
+
+/* ---------- scope + filters ---------- */
+function scoped(){
+  const D=S.data,f=S.f,me=S.me.id;
+  const ok=r=>(!f.company||r.Group_Company===f.company)&&(!f.bu||r.Business_Unit===f.bu)&&(ROLE==="rep"?oid(r)===me:(!f.rep||oid(r)===f.rep));
+  const okT=r=>ROLE==="rep"?oid(r)===me:(!f.rep||oid(r)===f.rep);
+  return {leads:D.leads.filter(ok),conv:D.conv.filter(ok),deals:D.deals.filter(ok),orders:D.orders.filter(ok),tasks:D.tasks.filter(okT)};
+}
+function buildFilters(focusId){
+  const D=S.data,me=S.me.id;
+  let all=[...D.leads,...D.conv,...D.deals,...D.orders];
+  if(ROLE==="rep")all=all.filter(r=>oid(r)===me);
+  const keys={company:r=>r.Group_Company,bu:r=>r.Business_Unit,rep:r=>oid(r)};
+  // each list only offers values that exist together with the other selections
+  const avail=k=>{const o=Object.keys(keys).filter(x=>x!==k&&S.f[x]);return [...new Set(all.filter(r=>o.every(x=>keys[x](r)===S.f[x])).map(keys[k]).filter(Boolean))]};
+  let changed=true;
+  while(changed){changed=false;for(const k in keys){if(S.f[k]&&!avail(k).includes(S.f[k])){S.f[k]="";changed=true;}}}
+  const sel=(id,label,opts,val)=>`<label>${label}<select id="${id}"><option value="">All (${opts.length})</option>${opts.map(o=>`<option value="${esc(o[0])}"${o[0]===val?" selected":""}>${esc(o[1])}</option>`).join("")}</select></label>`;
+  let h=sel("fCompany","Group company",avail("company").sort().map(x=>[x,x]),S.f.company)+sel("fBu","Business unit",avail("bu").sort().map(x=>[x,x]),S.f.bu);
+  if(ROLE!=="rep")h+=sel("fRep","Sales rep",avail("rep").map(i=>[i,uname(i)]).sort((a,b)=>a[1].localeCompare(b[1])),S.f.rep);
+  if(S.f.company||S.f.bu||S.f.rep)h+=`<label>&nbsp;<button class="btn" id="fClear" type="button">Clear filters</button></label>`;
+  $("filters").innerHTML=h;
+  const bind=(id,k)=>{const e=$(id);if(e)e.onchange=()=>{S.f[k]=e.value;buildFilters(id);render()}};
+  bind("fCompany","company");bind("fBu","bu");bind("fRep","rep");
+  const c=$("fClear");if(c)c.onclick=()=>{S.f={company:"",bu:"",rep:""};buildFilters("fCompany");render()};
+  if(focusId&&$(focusId))$(focusId).focus();
+}
+
+/* ---------- building blocks ---------- */
+function kpi(label,value,note,status){
+  const c={crit:"var(--crit)",warn:"var(--warn)",good:"var(--good)"}[status];
+  const flag=status?`<span class="flag"><span class="dot" style="background:${c}"></span>${status==="crit"?"Needs action":status==="warn"?"Watch":"On track"}</span> · `:"";
+  return `<div class="kpi"><div class="l">${esc(label)}</div><div class="v">${esc(value)}</div><div class="n">${flag}${esc(note||"")}</div></div>`;
+}
+let cardSeq=0;
+function card(title,hint,chartHtml,tableHtml,cls){
+  const id="c"+(++cardSeq);
+  const toggle=tableHtml?`<button class="ghost" type="button" data-toggle="${id}" aria-pressed="false">Table</button>`:"";
+  return `<section class="card ${cls||""}"><div class="head"><div><h2>${esc(title)}</h2><div class="hint">${esc(hint||"")}</div></div>${toggle}</div><div id="${id}v">${chartHtml}</div>${tableHtml?`<div id="${id}t" hidden>${tableHtml}</div>`:""}</section>`;
+}
+function bars(rows,series,fmt){
+  if(!rows.length)return `<div class="empty">No records for this selection.</div>`;
+  const max=Math.max(1,...rows.flatMap(r=>series.map(s=>+r[s.key]||0)));
+  const lg=series.length>1?`<div class="legend">${series.map(s=>`<span><i class="sw" style="background:${s.color}"></i>${esc(s.name)}</span>`).join("")}</div>`:"";
+  const body=rows.map(r=>`<div class="bar-row"><div class="bar-label" title="${esc(r.label)}">${esc(r.label)}</div><div class="bar-tracks">${series.map(s=>`<div class="bar-line" data-tip="${esc(r.label+" · "+s.name+": "+fmt(r[s.key]||0))}"><div class="bar" style="width:${Math.max(0,(r[s.key]||0)/max*100*0.78)}%;background:${s.color}"></div><span class="bar-val">${fmt(r[s.key]||0)}</span></div>`).join("")}</div></div>`).join("");
+  const table=`<table><thead><tr><th>Item</th>${series.map(s=>`<th class="num">${esc(s.name)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.label)}</td>${series.map(s=>`<td class="num">${fmt(r[s.key]||0)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  return {chart:lg+`<div class="bars">${body}</div>`,table};
+}
+function groupBy(arr,key,agg){
+  const m=new Map();arr.forEach(r=>{const k=(typeof key==="function"?key(r):r[key])||"Not set";if(!m.has(k))m.set(k,[]);m.get(k).push(r)});
+  return [...m.entries()].map(([label,items])=>Object.assign({label},agg(items)));
+}
+function list(cols,rows,module,empty){
+  if(!rows.length)return `<div class="empty">${esc(empty||"Nothing here. All clear.")}</div>`;
+  return `<div class="scroll"><table><thead><tr>${cols.map(c=>`<th class="${c.num?"num":""}">${esc(c.h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr class="row" tabindex="0" data-mod="${module}" data-id="${esc(r.id)}">${cols.map(c=>`<td class="${c.num?"num":""}">${c.f(r)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+const dueTag=s=>{const n=diff(s);if(n==null)return `<span class="tag">No date</span>`;if(n<0)return `<span class="tag crit">▲ ${-n}d overdue</span>`;if(n===0)return `<span class="tag warn">● Due today</span>`;return `<span class="tag">${fmtD(s)}</span>`};
+const two=(a,b)=>`<div>${esc(a)}</div><div class="muted small">${esc(b||"")}</div>`;
+
+/* ---------- metrics ---------- */
+function metrics(X){
+  const open=X.deals.filter(d=>STAGES.includes(d.Stage)),won=X.deals.filter(d=>d.Stage===WON),lost=X.deals.filter(d=>LOST.includes(d.Stage));
+  const quoted=X.deals.filter(d=>QUOTED.includes(d.Stage)||(LOST.includes(d.Stage)&&d.Quotation_Submitted_Date));
+  const liveLeads=X.leads.filter(l=>!DEAD_LEAD.includes(l.Lead_Status));
+  const untouched=X.leads.filter(l=>l.Lead_Status==="Not Contacted");
+  const fuOver=liveLeads.filter(l=>{const n=diff(l.Next_Follow_up_Date);return n!=null&&n<0});
+  const fuToday=liveLeads.filter(l=>diff(l.Next_Follow_up_Date)===0);
+  const tOver=X.tasks.filter(t=>{const n=diff(t.Due_Date);return n!=null&&n<0});
+  const tToday=X.tasks.filter(t=>diff(t.Due_Date)===0);
+  const rfqDue=open.filter(d=>["RFQ Received","Technical Review"].includes(d.Stage)).filter(d=>{const n=diff(d.RFQ_Due_Date);return n!=null&&n<=7}).sort((a,b)=>diff(a.RFQ_Due_Date)-diff(b.RFQ_Due_Date));
+  const stalled=open.filter(d=>d.Stage==="Quotation Submitted").filter(d=>{const n=diff(d.Quotation_Submitted_Date);return n!=null&&n<=-7}).sort((a,b)=>diff(a.Quotation_Submitted_Date)-diff(b.Quotation_Submitted_Date));
+  const ebs=X.orders.filter(o=>["Pending","Failed"].includes(o.EBS_Sync_Status));
+  const totalLeads=X.leads.length+X.conv.length;
+  return {open,won,lost,quoted,liveLeads,untouched,fuOver,fuToday,tOver,tToday,rfqDue,stalled,ebs,totalLeads};
+}
+
+/* ---------- shared cards ---------- */
+function funnelCard(X,M,cls){
+  const steps=[["Project leads",M.totalLeads],["RFQs",X.deals.length],["Quotations submitted",M.quoted.length],["Orders won",M.won.length]];
+  const max=Math.max(1,...steps.map(s=>s[1]));
+  const conv=[["Lead to RFQ",pct(X.conv.length,M.totalLeads),`${X.conv.length} of ${M.totalLeads} leads converted`],["RFQ to quotation",pct(M.quoted.length,X.deals.length),`${M.quoted.length} of ${X.deals.length} RFQs quoted`],["Quotation to order",pct(M.won.length,M.quoted.length),`${M.won.length} of ${M.quoted.length} quotations won`]];
+  let h=`<div class="funnel">`;
+  steps.forEach((s,i)=>{h+=`<div class="f-step" data-tip="${esc(s[0]+": "+s[1])}"><div class="bar-label">${esc(s[0])}</div><div><div class="f-bar" style="width:${s[1]/max*100}%"></div></div><div class="f-n">${s[1]}</div></div>`;if(i<3)h+=`<div class="f-conv">↓ ${esc(conv[i][0])}: <b>${conv[i][1]}</b> <span class="muted">(${esc(conv[i][2])})</span></div>`;});
+  h+=`</div>`;
+  const t=`<table><thead><tr><th>Step</th><th class="num">Count</th><th class="num">Conversion to next</th></tr></thead><tbody>${steps.map((s,i)=>`<tr><td>${esc(s[0])}</td><td class="num">${s[1]}</td><td class="num">${i<3?conv[i][1]:"–"}</td></tr>`).join("")}</tbody></table>`;
+  return card("Sales funnel","From project lead to order, with the conversion at each step",h,t,cls);
+}
+function valueBy(X,M,key,title,hint,cls){
+  const rows=groupBy(X.deals,key,it=>({open:sum(it.filter(d=>STAGES.includes(d.Stage)),d=>d.Amount),won:sum(it.filter(d=>d.Stage===WON),d=>d.Amount)})).sort((a,b)=>(b.open+b.won)-(a.open+a.won));
+  const b=bars(rows,[{key:"open",name:"Open RFQ value",color:"var(--s1)"},{key:"won",name:"Orders won",color:"var(--s2)"}],sar);
+  return typeof b==="string"?card(title,hint,b,null,cls):card(title,hint,b.chart,b.table,cls);
+}
+function stageCard(M,cls){
+  const rows=STAGES.map(s=>{const it=M.open.filter(d=>d.Stage===s);return {label:s+" ("+it.length+")",v:sum(it,d=>d.Amount)}});
+  const b=bars(rows,[{key:"v",name:"Open value",color:"var(--s1)"}],sar);
+  return card("Open RFQs by stage","Value and number of RFQs waiting at each stage",b.chart,b.table,cls);
+}
+function lostCard(M,cls){
+  const rows=groupBy(M.lost,"Reason_For_Loss__s",it=>({n:it.length,v:sum(it,d=>d.Amount)})).sort((a,b)=>b.n-a.n);
+  const b=bars(rows,[{key:"n",name:"Lost RFQs",color:"var(--s1)"}],n=>String(n));
+  return typeof b==="string"?card("Lost RFQs by reason","Why opportunities did not convert",b,null,cls):card("Lost RFQs by reason",`${M.lost.length} lost, worth ${sar(sum(M.lost,d=>d.Amount))}`,b.chart,b.table,cls);
+}
+function sourceCard(X,cls){
+  const rows=groupBy(X.leads,"Source_Platform",it=>({n:it.length})).sort((a,b)=>b.n-a.n);
+  const b=bars(rows,[{key:"n",name:"Project leads",color:"var(--s1)"}],n=>String(n));
+  return typeof b==="string"?card("Project leads by source platform","Where leads come from",b,null,cls):card("Project leads by source platform","Unconverted project leads from each platform",b.chart,b.table,cls);
+}
+function teamCard(X,cls){
+  const ids=[...new Set([...X.leads,...X.deals,...X.tasks].map(oid).filter(Boolean))];
+  const rows=ids.map(id=>{const Y={leads:X.leads.filter(r=>oid(r)===id),conv:X.conv.filter(r=>oid(r)===id),deals:X.deals.filter(r=>oid(r)===id),orders:[],tasks:X.tasks.filter(r=>oid(r)===id)};const m=metrics(Y);return {id,name:uname(id),leads:m.liveLeads.length,unt:m.untouched.length,fu:m.fuOver.length,tk:m.tOver.length,open:m.open.length,openV:sum(m.open,d=>d.Amount),wonV:sum(m.won,d=>d.Amount),win:pct(m.won.length,m.won.length+m.lost.length)}}).sort((a,b)=>b.openV-a.openV);
+  const flag=n=>n?`<span class="tag crit">▲ ${n}</span>`:`<span class="tag good">✓ 0</span>`;
+  const t=rows.length?`<div class="scroll"><table><thead><tr><th>Sales rep</th><th class="num">Active leads</th><th class="num">Untouched</th><th class="num">Overdue follow-ups</th><th class="num">Overdue tasks</th><th class="num">Open RFQs</th><th class="num">Open value</th><th class="num">Won value</th><th class="num">Win rate</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td class="num">${r.leads}</td><td class="num">${flag(r.unt)}</td><td class="num">${flag(r.fu)}</td><td class="num">${flag(r.tk)}</td><td class="num">${r.open}</td><td class="num">${sar(r.openV)}</td><td class="num">${sar(r.wonV)}</td><td class="num">${r.win}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No records for this selection.</div>`;
+  return card("Team accountability","Workload, neglected items and results for each sales rep",t,null,cls||"w12");
+}
+const L={
+ untouched:(M,cls)=>card("Unattended project leads",`${M.untouched.length} leads nobody has contacted yet`,list([{h:"Project",f:r=>two(r.Project_Name||r.Full_Name,r.Company)},{h:"Company / unit",f:r=>two(r.Group_Company,r.Business_Unit)},{h:"Value",num:1,f:r=>sar(r.Project_Value)},{h:"Owner",f:r=>esc(uname(oid(r)))},{h:"Received",f:r=>fmtD(r.Created_Time)}],M.untouched,"Leads","No unattended leads."),null,cls),
+ followups:(M,cls)=>card("Lead follow-ups due",`${M.fuOver.length} overdue, ${M.fuToday.length} due today`,list([{h:"Project",f:r=>two(r.Project_Name||r.Full_Name,r.Company)},{h:"Status",f:r=>esc(r.Lead_Status)},{h:"Owner",f:r=>esc(uname(oid(r)))},{h:"Follow-up",f:r=>dueTag(r.Next_Follow_up_Date)}],[...M.fuOver,...M.fuToday].sort((a,b)=>diff(a.Next_Follow_up_Date)-diff(b.Next_Follow_up_Date)),"Leads","No follow-ups overdue or due today."),null,cls),
+ tasks:(X,M,cls,all)=>{const rows=(all?X.tasks:[...M.tOver,...M.tToday]).slice().sort((a,b)=>(diff(a.Due_Date)??999)-(diff(b.Due_Date)??999)).slice(0,60);return card(all?"My tasks":"Pending actions",`${M.tOver.length} overdue, ${M.tToday.length} due today`,list([{h:"Task",f:r=>two(r.Subject,r.What_Id&&r.What_Id.name)},{h:"Priority",f:r=>/High/.test(r.Priority||"")?`<span class="tag warn">● ${esc(r.Priority)}</span>`:esc(r.Priority||"")},{h:"Owner",f:r=>esc(uname(oid(r)))},{h:"Due",f:r=>dueTag(r.Due_Date)}],rows,"Tasks","No overdue or due tasks."),null,cls)},
+ rfqDue:(M,cls)=>card("RFQs to quote in the next 7 days",`${M.rfqDue.length} RFQs not yet quoted with a due date this week or already passed`,list([{h:"RFQ",f:r=>two(r.Deal_Name,acct(r))},{h:"Stage",f:r=>esc(r.Stage)},{h:"Value",num:1,f:r=>sar(r.Amount)},{h:"Owner",f:r=>esc(uname(oid(r)))},{h:"RFQ due",f:r=>dueTag(r.RFQ_Due_Date)}],M.rfqDue,"Deals","No RFQs due this week."),null,cls),
+ stalled:(M,cls)=>card("Quotations with no decision",`${M.stalled.length} quotations submitted more than 7 days ago`,list([{h:"RFQ",f:r=>two(r.Deal_Name,acct(r))},{h:"Value",num:1,f:r=>sar(r.Amount)},{h:"Owner",f:r=>esc(uname(oid(r)))},{h:"Submitted",f:r=>`<span class="tag warn">● ${-diff(r.Quotation_Submitted_Date)}d ago</span>`},{h:"Next step",f:r=>esc(r.Next_Step||"–")}],M.stalled,"Deals","No quotation has waited more than 7 days."),null,cls),
+ ebs:(M,cls)=>card("Orders not yet in Oracle EBS",`${M.ebs.length} orders with a pending or failed sync`,list([{h:"Order",f:r=>two(r.Subject,acct(r))},{h:"Value",num:1,f:r=>sar(r.Grand_Total)},{h:"EBS order no.",f:r=>esc(r.EBS_Order_No||"–")},{h:"Sync",f:r=>r.EBS_Sync_Status==="Failed"?`<span class="tag crit">▲ Failed</span>`:`<span class="tag warn">● Pending</span>`}],M.ebs,"Sales_Orders","All orders are synced."),null,cls),
+ top:(M,cls)=>card("Largest open RFQs","The ten biggest opportunities still in play",list([{h:"RFQ",f:r=>two(r.Deal_Name,acct(r))},{h:"Stage",f:r=>esc(r.Stage)},{h:"Company / unit",f:r=>two(r.Group_Company,r.Business_Unit)},{h:"Owner",f:r=>esc(uname(oid(r)))},{h:"Value",num:1,f:r=>sar(r.Amount)}],M.open.slice().sort((a,b)=>b.Amount-a.Amount).slice(0,10),"Deals","No open RFQs."),null,cls)
+};
+function kanban(M){
+  const cols=STAGES.map(s=>{const it=M.open.filter(d=>d.Stage===s).sort((a,b)=>b.Amount-a.Amount);return `<div class="kcol"><h3><span>${esc(s)}</span><span>${it.length} · ${sar(sum(it,d=>d.Amount))}</span></h3>${it.map(d=>`<button type="button" class="kitem row" data-mod="Deals" data-id="${esc(d.id)}"><div class="t">${esc(d.Deal_Name)}</div><div class="muted small">${esc(acct(d))}</div><div class="small">${sar(d.Amount)} · ${esc(d.Next_Step||"No next step")}</div></button>`).join("")||`<div class="empty">None</div>`}</div>`}).join("");
+  return card("My RFQs by stage","Select an RFQ to open it in the CRM",`<div class="kan">${cols}</div>`,null,"w12");
+}
+
+/* ---------- role layouts ---------- */
+function render(){
+  cardSeq=0;const X=scoped(),M=metrics(X);
+  const openV=sum(M.open,d=>d.Amount),wonV=sum(M.won,d=>d.Amount),lostV=sum(M.lost,d=>d.Amount);
+  const first=(S.me.full_name||"").split(" ")[0];
+  let k="",g="";
+  if(ROLE==="director"){
+    $("eyebrow").textContent="Group sales overview";$("title").textContent="Sales Director Dashboard";$("subtitle").textContent="All group companies and business units · "+S.me.full_name;
+    k=kpi("Open RFQ value",sar(openV),M.open.length+" open RFQs")+kpi("Orders won",sar(wonV),M.won.length+" orders")+kpi("Win rate",pct(M.won.length,M.won.length+M.lost.length),"won vs lost RFQs")+kpi("Lost value",sar(lostV),M.lost.length+" lost RFQs")+kpi("Unattended leads",String(M.untouched.length),"not yet contacted",M.untouched.length?"crit":"good")+kpi("Overdue actions",String(M.tOver.length+M.fuOver.length),"tasks and lead follow-ups",(M.tOver.length+M.fuOver.length)?"crit":"good");
+    g=funnelCard(X,M)+valueBy(X,M,"Group_Company","Pipeline by group company","Open RFQ value and orders won for each entity")+valueBy(X,M,"Business_Unit","Pipeline by business unit","Open RFQ value and orders won for each business line")+stageCard(M)+lostCard(M)+sourceCard(X)+teamCard(X,"w12")+L.top(M)+L.ebs(M);
+  }else if(ROLE==="manager"){
+    $("eyebrow").textContent="Team follow-up and accountability";$("title").textContent="Sales Manager Dashboard";$("subtitle").textContent="What needs chasing today · "+S.me.full_name;
+    k=kpi("Unattended leads",String(M.untouched.length),"not yet contacted",M.untouched.length?"crit":"good")+kpi("Overdue follow-ups",String(M.fuOver.length),M.fuToday.length+" more due today",M.fuOver.length?"crit":"good")+kpi("Overdue tasks",String(M.tOver.length),M.tToday.length+" more due today",M.tOver.length?"crit":"good")+kpi("RFQs due in 7 days",String(M.rfqDue.length),"not yet quoted",M.rfqDue.length?"warn":"good")+kpi("Quotations waiting",String(M.stalled.length),"no decision for 7+ days",M.stalled.length?"warn":"good")+kpi("Open RFQ value",sar(openV),M.open.length+" open RFQs");
+    g=teamCard(X,"w12")+L.untouched(M)+L.followups(M)+L.tasks(X,M)+L.rfqDue(M)+L.stalled(M)+funnelCard(X,M)+valueBy(X,M,"Business_Unit","Pipeline by business unit","Open RFQ value and orders won for each business line")+lostCard(M)+L.ebs(M,"w12");
+  }else{
+    $("eyebrow").textContent="My day";$("title").textContent="Hello, "+first;$("subtitle").textContent="Your leads, RFQs and follow-ups";
+    const todo=M.tOver.length+M.fuOver.length;
+    k=kpi("Overdue items",String(todo),"tasks and lead follow-ups",todo?"crit":"good")+kpi("Due today",String(M.tToday.length+M.fuToday.length),"tasks and follow-ups")+kpi("Leads to contact",String(M.untouched.length),"not yet contacted",M.untouched.length?"warn":"good")+kpi("My open RFQs",String(M.open.length),sar(openV))+kpi("RFQs due in 7 days",String(M.rfqDue.length),"quotation not yet sent",M.rfqDue.length?"warn":"good")+kpi("My orders won",sar(wonV),M.won.length+" orders · win rate "+pct(M.won.length,M.won.length+M.lost.length));
+    g=L.tasks(X,M,"",true)+L.followups(M)+L.untouched(M)+L.rfqDue(M)+kanban(M)+L.stalled(M)+funnelCard(X,M)+L.ebs(M,"w12");
+  }
+  $("kpis").innerHTML=k;$("grid").innerHTML=g;
+  $("mode").textContent="Live CRM data";
+  $("stamp").textContent="Updated "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+  $("diag").innerHTML=diagHtml();$("state").hidden=true;$("app").hidden=false;
+}
+
+/* ---------- interactions ---------- */
+function openRec(mod,id){if(window.ZOHO&&ZOHO.CRM&&ZOHO.CRM.UI)ZOHO.CRM.UI.Record.open({Entity:mod,RecordID:id});}
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-toggle]");
+  if(t){const id=t.dataset.toggle,on=$(id+"t").hidden;$(id+"t").hidden=!on;$(id+"v").hidden=on;t.textContent=on?"Chart":"Table";t.setAttribute("aria-pressed",on);return;}
+  const r=e.target.closest(".row");if(r)openRec(r.dataset.mod,r.dataset.id);
+});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"){const r=e.target.closest&&e.target.closest("tr.row");if(r)openRec(r.dataset.mod,r.dataset.id);}});
+const tip=$("tip");
+document.addEventListener("mousemove",e=>{const t=e.target.closest&&e.target.closest("[data-tip]");if(!t){tip.style.opacity=0;return;}tip.textContent=t.dataset.tip;tip.style.opacity=1;tip.style.left=Math.min(e.clientX+12,window.innerWidth-270)+"px";tip.style.top=(e.clientY+14)+"px";});
+
+/* ---------- boot ---------- */
+const NOCRM="<b>No connection to Zoho CRM.</b><br>This page only shows data when Zoho CRM loads it as a <b>widget</b>. Opening the link directly, or adding it as a plain URL web tab, gives it no access to records.<br>In the CRM: Setup → Developer Hub → Widgets → create a widget with External hosting and this page's address, then create a Web Tab with source Widget.";
+let started=false;
+async function start(){
+  if(started)return;started=true;
+  try{await loadLive();}catch(e){console.error(e);started=false;$("mode").textContent="Error";$("state").textContent="Could not start inside Zoho CRM: "+errText(e);return;}
+  buildFilters();render();
+}
+async function refresh(){
+  $("stamp").textContent="Refreshing…";
+  try{await loadLive();}catch(e){console.error(e);}
+  buildFilters();render();
+}
+$("refresh").onclick=refresh;
+if(window.ZOHO&&ZOHO.embeddedApp){
+  ZOHO.embeddedApp.on("PageLoad",start);
+  const p=ZOHO.embeddedApp.init();if(p&&p.then)p.then(start);
+  setTimeout(()=>{if(!S.data){$("mode").textContent="Not connected";$("state").innerHTML=NOCRM;}},8000);
+  setInterval(()=>{if(S.live&&document.visibilityState==="visible")refresh();},5*60*1000);
+}else{$("mode").textContent="Not connected";$("state").innerHTML=NOCRM;}
+</script>
+</body>
+</html>
